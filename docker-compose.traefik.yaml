@@ -1,0 +1,44 @@
+name: kooboo
+x-logging: &default-logging
+  options:
+    max-size: '5m'
+    max-file: '1'
+  driver: json-file
+
+services:
+  app:
+    image: kooboo/kooboo:latest
+    container_name: kooboo-app
+    domainname: ${BASE_DOMAIN_NAME:-example.com}
+    hostname: ${BASE_HOST_NAME:-$HOSTNAME}
+    restart: always
+    pull_policy: always
+    logging: *default-logging
+    environment:
+      TZ: ${TZ:-America/New_York}
+      CONTAINER_NAME: kooboo-app
+      HOSTNAME: ${BASE_HOST_NAME:-$HOSTNAME}
+    volumes:
+      - './volumes/data/kooboo:/data:z'
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=traefik'
+      - 'traefik.http.routers.kooboo-app.entrypoints=http'
+      - 'traefik.http.routers.kooboo-app.rule=Host(`${BASE_HOST_NAME:-$HOSTNAME}`)'
+      - 'traefik.http.routers.kooboo-app.middlewares=kooboo-app-https-redirect'
+      - 'traefik.http.middlewares.kooboo-app-https-redirect.redirectscheme.scheme=https'
+      - 'traefik.http.routers.kooboo-app-secure.entrypoints=https'
+      - 'traefik.http.routers.kooboo-app-secure.rule=Host(`${BASE_HOST_NAME:-$HOSTNAME}`)'
+      - 'traefik.http.routers.kooboo-app-secure.tls.certresolver=cloudflare'
+      - 'traefik.http.routers.kooboo-app-secure.service=kooboo-app'
+      - 'traefik.http.services.kooboo-app.loadbalancer.server.port=80'
+    networks:
+      - kooboo
+      - traefik
+
+networks:
+  kooboo:
+    name: kooboo
+    external: false
+  traefik:
+    external: true
